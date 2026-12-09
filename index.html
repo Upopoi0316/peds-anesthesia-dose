@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>小児麻酔 薬剤投与表</title>
+<meta name="claude:search" content="小児麻酔の薬剤投与量計算アプリ。年齢・体重・身長・Hbを入れると、前投薬、挿管チューブやLMのサイズ、導入薬・鎮痛薬・筋弛緩薬・局所麻酔薬の投与量、心臓血管外科の持続薬剤の調製量、正常値や循環血液量がその場で出る。薬剤名はシリンジラベルの色で区分した一覧表。">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="小児麻酔">
+<meta name="theme-color" content="#0d3b66">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+/* VOICE clinical work tool, read at the bedside in seconds
+   IDEA the anaesthesia drug tray: each drug printed on its colour-coded syringe label
+   PICTURE the dose list itself, drug names on label colours, doses in large numerals
+   COLOUR white / near-black ground, black ink, syringe-label colours, one deep blue for the patient bar
+   TYPE system Japanese sans (Hiragino / Noto), tabular numerals for doses
+   LAYOUT patient inputs on top, slim sticky tab bar, cards of drugs (two columns wide, one on phone) */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#111418,#eceff3);--mut:light-dark(#5d6672,#9aa3ae);--line:light-dark(#dfe3e8,#2c3138);--card:light-dark(#ffffff,#1a1d22);--soft:light-dark(#f3f5f8,#20242a);--pt:light-dark(#0d3b66,#0f2a47);--hi:light-dark(#fff4c2,#3a3313);--warn:#c1121f}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{background:var(--pt);color:#fff;padding-top:max(14px,env(safe-area-inset-top,0px));padding-bottom:16px}
+h1{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:0 0 12px;letter-spacing:-.01em;font-weight:700}
+.inp{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+.f{display:flex;flex-direction:column;gap:2px}
+.f>span{font-size:13px;opacity:.85}
+.f .box{display:flex;align-items:center;gap:4px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:0 8px}
+.f input{width:4.2em;font:600 20px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#fff;background:transparent;border:0;padding:9px 0;outline:none;text-align:right}
+.f .box:focus-within{border-color:#fff;background:rgba(255,255,255,.2)}
+.f small{font-size:14px;opacity:.85}
+.f.age input{width:2.6em}
+.btn{font:inherit;font-size:14px;color:#fff;background:transparent;border:1px solid rgba(255,255,255,.45);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+.btn:hover{background:rgba(255,255,255,.12)}
+.btn:focus-visible,.tab:focus-visible,.pi:focus-visible{outline:2px solid #ffcc00;outline-offset:2px}
+.sum{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:14px}
+.sum b{font-weight:600}
+.sum .w{color:#ffd166}
+nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none}
+.tab{flex:none;font:inherit;font-size:15px;font-weight:600;color:var(--mut);background:none;border:0;border-bottom:3px solid transparent;padding:0 12px;min-height:48px;cursor:pointer;white-space:nowrap}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--pt)}
+:root[data-theme=dark] .tab[aria-selected=true]{border-bottom-color:#7fb2e5}
+.pill{flex:none;margin-left:auto;font-size:13px;color:var(--mut);white-space:nowrap;padding-left:12px}
+main{padding-top:20px;padding-bottom:40px}
+.view{display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.view.on{display:grid}
+.col{display:grid;gap:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.card h2{font-size:17px;margin:0;padding:12px 16px;background:var(--soft);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.card h2 small{font-size:13px;font-weight:400;color:var(--mut)}
+.drug{display:grid;grid-template-columns:9.5em minmax(0,1fr) auto;border-top:1px solid var(--line)}
+.card h2+.drug{border-top:0}
+.lab{grid-row:span var(--n,1);margin:8px 0 8px 10px;border-radius:6px;padding:7px 9px;color:#111;font-weight:700;font-size:15px;line-height:1.25;align-self:stretch}
+.lab small{display:block;font-weight:500;font-size:13px;margin-top:2px}
+.sub{padding:9px 10px 9px 12px;font-size:15px;line-height:1.35;display:flex;flex-direction:column;justify-content:center}
+.sub i{font-style:normal;font-size:13px;color:var(--mut)}
+.val{padding:8px 14px 8px 4px;text-align:right;white-space:nowrap;display:flex;align-items:center;justify-content:flex-end;gap:4px}
+.val output{font:700 22px/1.1 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.val.s output{font-size:17px;white-space:normal;text-align:right}
+.val .u{font-size:13px;color:var(--mut);min-width:3.2em;text-align:left}
+.drug>.sub:not(:nth-child(2)),.drug>.val:not(:nth-child(3)){border-top:1px dashed var(--line)}
+.na output{color:var(--mut);font-weight:400}
+.pi{width:3.4em;font:600 16px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:right;border:1px solid var(--line);border-radius:6px;padding:5px 6px;background:var(--bg);color:var(--ink);margin-right:3px}
+.k-ind{background:#ffe600}
+.k-bz{background:#ff9a3c}
+.k-op{background:#8fcdf0}
+.k-nm{background:#ff5c66}
+.k-rv{background:repeating-linear-gradient(135deg,#ff5c66 0 7px,#fff 7px 14px)}
+.k-rv b,.k-hy b,.k-rv small,.k-hy small{background:#fff;border-radius:3px;padding:0 3px;width:fit-content}
+.k-va{background:#e2b4ef}
+.k-hy{background:repeating-linear-gradient(135deg,#e2b4ef 0 7px,#fff 7px 14px)}
+.k-la{background:#b9bdc2}
+.k-ac{background:#a7e2a0}
+.k-ot{background:#fff;box-shadow:inset 0 0 0 1.5px #9aa3ae}
+.k-eq{background:none;color:var(--ink);padding-left:4px}
+.k-eq small{color:var(--mut)}
+.hint{grid-column:1/-1;color:var(--mut);font-size:14px;margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:13px;color:var(--mut);margin-top:14px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:22px;height:14px;border-radius:3px;display:inline-block}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:7px 12px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600;background:var(--soft);white-space:nowrap}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.me td{background:var(--hi)}
+footer{color:var(--mut);font-size:13px;padding-bottom:max(24px,env(safe-area-inset-bottom,0px))}
+@media(max-width:860px){.view{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+.drug{grid-template-columns:minmax(0,1fr) auto}
+.lab{grid-row:auto;grid-column:1/-1;margin:10px 10px 2px}
+.drug>.sub:not(:nth-child(2)),.drug>.val:not(:nth-child(3)){border-top:0}
+.drug>.sub~.sub,.drug>.val~.val{border-top:1px dashed var(--line)}
+.drug.eq{grid-template-columns:7.5em minmax(0,1fr) auto}
+.drug.eq .lab{grid-column:auto;grid-row:span var(--n,1);margin:8px 0 8px 10px}
+.f input{width:3.6em;font-size:18px}
+.f.age input{width:2.3em}
+table{font-size:13px}th,td{padding:6px 6px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <h1>小児麻酔 薬剤投与表</h1>
+  <form class="inp" id="pf" autocomplete="off">
+   <label class="f age"><span>年齢</span><span class="box"><input id="y" type="number" inputmode="numeric" min="0" max="20" step="1"><small>才</small><input id="m" type="number" inputmode="numeric" min="0" max="11" step="1"><small>ヶ月</small></span></label>
+   <label class="f"><span>体重</span><span class="box"><input id="w" type="number" inputmode="decimal" min="0" step="0.1"><small>kg</small></span></label>
+   <label class="f"><span>身長</span><span class="box"><input id="h" type="number" inputmode="decimal" min="0" step="0.1"><small>cm</small></span></label>
+   <label class="f"><span>Hb</span><span class="box"><input id="hb" type="number" inputmode="decimal" min="0" step="0.1"><small>g/dl</small></span></label>
+   <label class="f"><span>BE（メイロン用）</span><span class="box"><input id="be" type="number" inputmode="decimal" step="0.1" placeholder="—"><small>mEq/L</small></span></label>
+   <button class="btn" type="button" id="clr">クリア</button>
+  </form>
+  <div class="sum" id="sum"></div>
+ </div>
+</header>
+<nav><div class="wrap" role="tablist">
+ <button class="tab" role="tab" data-v="prep">準備・前投薬</button>
+ <button class="tab" role="tab" data-v="ga">麻酔一般</button>
+ <button class="tab" role="tab" data-v="cv">心臓血管外科</button>
+ <button class="tab" role="tab" data-v="ref">正常値・参考値</button>
+ <button class="tab" role="tab" data-v="data">参考データ</button>
+ <span class="pill" id="pill"></span>
+</div></nav>
+<main class="wrap">
+ <section class="view" id="v-prep"></section>
+ <section class="view" id="v-ga"></section>
+ <section class="view" id="v-cv"></section>
+ <section class="view" id="v-ref"></section>
+ <section class="view" id="v-data"></section>
+ <div class="legend" id="lg"></div>
+</main>
+<footer class="wrap">「小児麻酔薬剤投与表」Excel の計算式をもとに作成。入力値は この端末のブラウザにだけ保存されます。投与前に必ず薬剤・濃度・量を確認してください。</footer>
+<script>
+{
+const $=id=>document.getElementById(id);
+const DEF={y:1,m:0,w:10,h:75,hb:12,be:''};
+const PDEF={fb1:1,fb2:2,fc1:1,fc2:2,r1:0.1,r2:0.5,r3:0.4,d1:0.7,d2:1,d3:0.7,d4:1};
+let S={...DEF},P={...PDEF};
+try{const s=JSON.parse(localStorage.getItem('pedsAnes')||'null');if(s){S={...DEF,...s.S};P={...PDEF,...s.P}}}catch(e){}
+const save=()=>{try{localStorage.setItem('pedsAnes',JSON.stringify({S,P}))}catch(e){}};
+
+/* 入力値 */
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:NaN};
+let y,m,w,h,hb,be,neo,ok;
+const sync=()=>{y=Math.max(0,Math.floor(num(S.y)||0));m=Math.min(11,Math.max(0,Math.floor(num(S.m)||0)));w=num(S.w);h=num(S.h);hb=num(S.hb);be=num(S.be);neo=y===0&&m===0;ok=w>0};
+const NA='-';
+const W=f=>()=>ok?f():NA;
+const p=k=>num(P[k]);
+const pin=k=>`<input class="pi" id="p-${k}" type="number" inputmode="decimal" step="0.05" value="${P[k]}">`;
+const m6=()=>y===0&&m<6;
+
+/* 年齢別テーブル（Excel 正常値の式をそのまま表にしたもの） */
+const band=()=>neo?0:y===0?1:y===1?2:y===2?3:y<=4?4:y<=6?5:y<=8?6:y<=10?7:y<=12?8:y<=15?9:10;
+const HR=['140 (90~190)','130 (85~175)','110 (75~155)','110 (70~150)','105 (70~140)','100 (65~125)','100 (65~125)','90 (55~115)','90 (55~115)','85 (60~110)','70 (60~100)'];
+const BP=['60/35','90/60','95/65','100/65','100/65','100/55','105/60','110/60','115/60','125/65','125/65'];
+const RR=['30~60','30~60','25~45','25~45','20~35','20~35','25','25','20','20','20'];
+const BWm=[3,4,5,6,6.7,7.4,8,8.3,8.6,9,9.3,9.6],BWy=[0,10,12,14,16,18,20,22,27,30,34,38,44,48,52];
+const HTm=[50,53,56,60,61.7,63.4,65,66.7,68.4,70,71.6,73.4],HTy=[0,75,85,95,100,110,116,122,128,133,139,146,152,158,160];
+const stdBW=()=>y===0?BWm[m]:y<=14?BWy[y]:'>52';
+const stdHT=()=>y===0?HTm[m]:y<=14?HTy[y]:'>160';
+const ETT=['','3.5 or 4.0 cuff','4.0 cuff','4.0 cuff','4.0 or 4.5 cuff','4.5 or 5.0 cuff','5.0 cuff','5.0 cuff','5.0 or 5.5 cuff','5.5 cuff','5.5 cuff','5.5 or 6.0 cuff','6.0 cuff','6.0 cuff','6.5 cuff'];
+const LM=['','#2','#2','#2','#2','#2','#2.5','#2.5','#2.5','#2.5','#3','#3','#3','#3 or 4','#3 or 4'];
+const DEP=['','12','13','13','14','15','16','17','17','18','18','19','19','19~20','19~21'];
+const ebv=()=>neo&&w>=2.5?80:w<2.5?85:y>2?70:75;
+
+/* 薬剤定義: n 名前, c ラベル色, t 希釈・濃度, r 行 [説明, 値, 単位, 推奨] */
+const atroL=()=>ok&&w>50?'原液 0.5mg/ml':'0.1mg/ml 希釈';
+const atroR=[['投与量',W(()=>w<10?1:w>50?1:0.1*w),'ml','0.01mg/kg'],['必要量',W(()=>w<10?0.1:0.01*w),'mg','']];
+const inf=(n,c,g,mg,stock,rng)=>({n,c,t:'50mlシリンジ',r:[['1ml/h =',W(g),'γ',rng],['調製量',W(mg),'mg/50ml',()=>ok?`原液 ${f(mg()/stock)} ml（${stock}mg/ml）`:'']]});
+const V={
+prep:[
+ [{h:'前投薬',hs:'体重で薬剤が切り替わる'},
+  {n:'トリクロール',c:'k-ind',t:'シロップ',r:[['≦10kg',W(()=>w<=10?w:NA),'ml','1ml/kg']]},
+  {n:'ミダゾラム',c:'k-bz',t:'5mg/mlとして',r:[['10kg超~20kg',W(()=>w>10&&w<=20?0.5*w/5:NA),'ml','0.5mg/kg']]},
+  {n:'ブロチゾラム',c:'k-bz',r:[['20kg超',W(()=>w>=40?0.25:w>20?0.125:NA),'mg','20~40kg 0.125mg・40kg以上 0.25mg']]}],
+ [{h:'麻酔準備',hs:'年齢・体重から'},
+  {n:'回路',c:'k-eq',r:[['',()=>neo||(ok&&w<2.5)?'小児用蛇管 or ジャクソンリース':ok&&w>=30?'成人用蛇管':'小児用蛇管','','']]},
+  {n:'バッグ',c:'k-eq',r:[['',()=>neo||(ok&&w<2.5)?0.5:y===0||y===1?1:y<=3?'1 or 2':y<=6?2:y<=10?'2 or 3':y<=14?3:4,'L','']]},
+  {n:'喉頭鏡',c:'k-eq',r:[['ブレード',()=>neo||y===0||(ok&&w<2.5)?'Miller':'Macintosh','',''],['サイズ',()=>ok&&w<2?'0':y===0?'1':y===1?'1 or 2':y<=6?'2':y<=10?'2 or 3':y<=14?'3':'4','','']]},
+  {n:'挿管チューブ',c:'k-eq',t:'内径 mm',r:[['',W(()=>w<1?'2.0':w<2?'2.5':y===0?(m<=2?'3.0':m<=5?'3.0 cuff':'3.5 cuff'):y<=14?ETT[y]:'≧ 6.5 cuff'),'',''],['経口 深さ',W(()=>w<2.5&&neo?'7 (1kg)~8 (2kg)':y===0?(m<3?'9~10':m<6?'10~11':m<9?'11':'11~12'):y<=14?DEP[y]:NA),'cm','参考データの表より']]},
+  {n:'LM',c:'k-eq',r:[['',W(()=>w<2.5?NA:y===0?(m<=2?'#1':'#1.5'):y<=14?LM[y]:'≧ #4'),'','']]}]
+],
+ga:[
+ [{h:'輸液・導入',hs:''},
+  {n:'フィジオ140',c:'k-ot',r:[['維持',W(()=>10*w),'ml/h','10ml/kg/h・必要に応じて増減']]},
+  {n:'プロポフォール',c:'k-ind',t:'10mg/ml',r:[['導入',W(()=>neo?NA:y<6?0.3*w:0.25*w),'ml','6歳未満 3mg/kg・6歳以上 2.5mg/kg'],['ステップダウン 10mg/kg/h',W(()=>neo?NA:w),'ml/h',''],['8mg/kg/h',W(()=>neo?NA:0.8*w),'ml/h',''],['6mg/kg/h',W(()=>neo?NA:0.6*w),'ml/h',''],['4mg/kg/h',W(()=>neo?NA:0.4*w),'ml/h','']]},
+  {n:'イソゾール',c:'k-ind',t:'25mg/ml',r:[['導入',W(()=>(neo?3:y===0&&m<=6?6:5)*w/25),'ml',()=>neo?'新生児 3mg/kg':y===0&&m<=6?'1~6ヶ月 6mg/kg':'5mg/kg']]},
+  {n:'ミダゾラム',c:'k-bz',t:'1mg/mlに希釈',r:[['導入',W(()=>0.2*w),'ml','0.2mg/kg'],['鎮静',W(()=>0.1*w),'ml','0.1mg/kg'],['持続',W(()=>0.1*w),'ml/h','0.1mg/kg/h']]}],
+ [{h:'筋弛緩・オピオイド',hs:''},
+  {n:'エスラックス',c:'k-nm',t:()=>ok&&w<5?'1mg/mlに希釈':'原液 10mg/ml',r:[['導入',W(()=>w<5?w:w/10),'ml','1mg/kg'],['追加',W(()=>w<5?0.1*w:0.01*w),'ml','0.1mg/kg'],['持続（原液）',W(()=>0.042*w),'ml/h','7γ']]},
+  {n:'フェンタニル',c:'k-op',t:()=>ok&&w<5?'10μg/mlに希釈':'原液 50μg/ml',r:[[pin('fb1')+'μg/kg',W(()=>p('fb1')*w/(w<5?10:50)),'ml','1~2μg/kg'],[pin('fb2')+'μg/kg',W(()=>p('fb2')*w/(w<5?10:50)),'ml',''],[()=>ok&&w<=20?'持続（10μg/ml希釈）':'持続（原液）','','',''],[pin('fc1')+'μg/kg/h',W(()=>p('fc1')*w/(w<=20?10:50)),'ml/h','0.5~2μg/kg/h'],[pin('fc2')+'μg/kg/h',W(()=>p('fc2')*w/(w<=20?10:50)),'ml/h','']]},
+  {n:'アルチバ',c:'k-op',t:'2mg/20ml',r:[[pin('r1')+'γ',W(()=>0.6*p('r1')*w),'ml/h','0.1~1.0γ'],[pin('r2')+'γ',W(()=>0.6*p('r2')*w),'ml/h',''],[pin('r3')+'γ',W(()=>0.6*p('r3')*w),'ml/h','']]},
+  {n:'ブリディオン',c:'k-rv',t:'200mg/2ml',r:[['',W(()=>0.02*w),'ml','2mg/kg']]},
+  {n:'アトロピン',c:'k-ac',t:atroL,r:atroR}],
+ [{h:'鎮痛',hs:''},
+  {n:'アセリオ',c:'k-ot',t:'10mg/ml',r:[['',W(()=>y<2?0.75*w:w>65?100:1.5*w),'ml',()=>y<2?'2歳未満 7.5mg/kg':ok&&w>65?'1000mg（上限）':'15mg/kg']]},
+  {n:'ロピオン',c:'k-ot',t:'10mg/ml',r:[['',W(()=>y>=6?w/10:NA),'ml','1.0mg/kg・年長児以降で使用']]}],
+ [{h:'局所麻酔薬',hs:'6ヶ月未満は半量'},
+  {n:'ロピバカイン',c:'k-la',r:[['1回 極量',W(()=>(m6()?1.5:3)*w),'mg','3mg/kg（<6ヶ月 1.5mg/kg）'],['1回 0.2%',W(()=>(m6()?1.5:3)*w/2),'ml','1.5ml/kg'],['1回 0.375%',W(()=>(m6()?1.5:3)*w/3.75),'ml','0.8ml/kg'],['持続 極量',W(()=>(m6()?0.2:0.4)*w),'mg/h','0.4mg/kg/h'],['持続 0.2%',W(()=>(m6()?0.2:0.4)*w/2),'ml/h','0.2ml/kg/h'],['持続 0.15%',W(()=>(m6()?0.2:0.4)*w/1.5),'ml/h',''],['持続 0.3%',W(()=>(m6()?0.2:0.4)*w/3),'ml/h','']]},
+  {n:'ポプスカイン',c:'k-la',r:[['1回 極量',W(()=>(m6()?1.25:2.5)*w),'mg','2.5mg/kg'],['1回 0.375%',W(()=>(m6()?1.25:2.5)*w/3.75),'ml',''],['持続 0.25%',W(()=>(m6()?0.2:0.4)*w/2.5),'ml/h','0.4mg/kg/h']]},
+  {n:'リドカイン',c:'k-la',r:[['1%キシロカインE',W(()=>(m6()?3.5:7)*w/10),'ml','7mg/kg（<6ヶ月 3.5mg/kg）'],['1%キシロカイン',W(()=>(m6()?3:5)*w/10),'ml','5mg/kg（<6ヶ月 3mg/kg）']]}]
+],
+cv:[
+ [{h:'持続薬剤',hs:'50mlシリンジで調製'},
+  inf('イノバン','k-va',()=>w<3?10:w<20?5:2,()=>3*(w<3?10:w<20?5:2)*w,20,'2~20γ'),
+  inf('ドブトレックス','k-va',()=>w<3?10:w<20?5:2,()=>3*(w<3?10:w<20?5:2)*w,20,'2~20γ'),
+  inf('ノルアドレナリン','k-va',()=>0.1,()=>0.3*w,1,'0.03~2γ'),
+  inf('アドレナリン','k-va',()=>0.1,()=>0.3*w,1,'0.05~2γ'),
+  inf('プロタノール','k-va',()=>0.04,()=>0.12*w,0.2,'0.005~0.2γ'),
+  inf('ミルリノン','k-va',()=>w<3?1:w<30?0.5:1/(0.06*w),()=>w<3?3*w:w<30?1.5*w:50,1,'0.25~0.75γ'),
+  inf('ミオコール','k-hy',()=>w<8?1:1/(0.12*w),()=>w<8?3*w:25,0.5,'0.5~10γ'),
+  {n:'エラスポール',c:'k-ot',t:'100mg/V',r:[['',W(()=>1),'ml/h','0.2mg/kg/h'],['調製量',W(()=>10*w),'mg/50ml',()=>ok?`${f(10*w/100)} V`:'']]},
+  {n:'コントミン',c:'k-hy',t:'原液 5mg/ml（250mg/50ml）',r:[['',W(()=>0.02*w),'ml/h','0.1mg/kg/h']]},
+  {n:'プレセデックス',c:'k-ind',t:'1V=200μg/50ml・2V=400μg/50ml',r:[['1V '+pin('d1')+'μg/kg/h',W(()=>p('d1')*w/4),'ml/h',()=>ok?`1V: 1ml/h = ${f(4/w)}μg/kg/h`:''],['1V '+pin('d2')+'μg/kg/h',W(()=>p('d2')*w/4),'ml/h',''],['2V '+pin('d3')+'μg/kg/h',W(()=>p('d3')*w/8),'ml/h',()=>ok?`2V: 1ml/h = ${f(8/w)}μg/kg/h`:''],['2V '+pin('d4')+'μg/kg/h',W(()=>p('d4')*w/8),'ml/h','']]}],
+ [{h:'単回投与',hs:''},
+  {n:'ヘパリン',c:'k-ot',r:[['on pump',W(()=>0.3*w),'ml','BW × 0.3ml'],['off pump',W(()=>0.1*w),'ml','BW × 0.1ml']]},
+  {n:'プロタミン',c:'k-ot',r:[['on pump',W(()=>0.33*w),'ml','ヘパリン量 × 1.1']]},
+  {n:'ラニチジン',c:'k-ot',t:'25mg/ml',r:[['',W(()=>0.08*w),'ml','BW × 2mg']]},
+  {n:'ソル・メルコート',c:'k-ot',r:[['',W(()=>28*w),'mg','BW × 28mg']]},
+  {n:'アドレナリン',c:'k-va',t:'0.1mg/mlに希釈',r:[['',W(()=>0.1*w),'ml','0.01 × BW mg'],['必要量',W(()=>0.01*w),'mg','']]},
+  {n:'アトロピン',c:'k-ac',t:atroL,r:atroR},
+  {n:'ネオシネジン',c:'k-va',r:[['10倍希釈',W(()=>w/100),'ml','1μg/kg（0.5~10μg/kg）'],['100倍希釈',W(()=>w/10),'ml','1μg/kg'],['持続（10倍希釈液）',W(()=>0.06*w),'ml/h','0.1γ（0.05~0.5γ）']]},
+  {n:'カルチコール',c:'k-ot',r:[['',W(()=>0.5*w),'ml','0.5ml/kg']]},
+  {n:'ラシックス',c:'k-ot',r:[['',W(()=>0.1*w),'ml','1mg/kg']]},
+  {n:'ハプトグロビン',c:'k-ot',r:[['',W(()=>3*w),'ml','3ml/kg']]},
+  {n:'メイロン',c:'k-ot',r:[['× BE',W(()=>0.15*w),'ml','0.3 × BW × BE ÷ 2'],[()=>isFinite(be)?`BE ${be} のとき`:'BE を入力すると計算',W(()=>isFinite(be)?0.15*w*Math.abs(be):NA),'ml','']]},
+  {n:'ブドウ糖',c:'k-ot',r:[['50%',W(()=>w),'ml','0.5g/kg'],['20%',W(()=>2.5*w),'ml','0.5g/kg']]},
+  {n:'KCL',c:'k-ot',t:'1mEq/ml',r:[['最高投与速度',W(()=>0.4*w),'ml/h','0.4mEq/kg/h']]}]
+],
+ref:[
+ [{h:'小児正常値',hs:'年齢から'},
+  {n:'HR',c:'k-eq',r:[['',()=>HR[band()],'bpm','']]},
+  {n:'BP',c:'k-eq',r:[['',()=>BP[band()],'mmHg','']]},
+  {n:'RR',c:'k-eq',r:[['',()=>RR[band()],'回/min','']]},
+  {n:'標準体重',c:'k-eq',r:[['',stdBW,'kg','']]},
+  {n:'標準身長',c:'k-eq',r:[['',stdHT,'cm','']]},
+  {n:'セボフルラン MAC',c:'k-eq',r:[['',()=>neo?3.3:y===0&&m<=6?3.2:y>=6?2:2.5,'%','']]}],
+ [{h:'術中参考値',hs:''},
+  {n:'循環血液量',c:'k-eq',r:[['',W(()=>ebv()*w),'ml',()=>ok?`${ebv()}ml/kg`:'']]},
+  {n:'許容出血量',c:'k-eq',r:[['Hb 8 まで',W(()=>hb>8?ebv()*w*(hb-8)/hb:NA),'ml','EBV × (Hb−8) ÷ Hb']]},
+  {n:'RCC',c:'k-eq',r:[['Hb 1g/dl 上昇',W(()=>4*w),'ml','BW × 4']]},
+  {n:'硬膜外腔までの深さ',c:'k-eq',r:[['BW(kg)',W(()=>w),'mm',''],['(BW+10) × 0.8',W(()=>(w+10)*0.8),'mm',''],['8 + BW × 0.5',W(()=>8+w*0.5),'mm','']]},
+  {n:'CVカテーテル 挿入長',c:'k-eq',t:'身長から',r:[['右内頸 / 心外',()=>h>0?h*0.07:NA,'cm','身長 × 7%'],['右内頸 / 心外以外',()=>h>0?h*0.1-1:NA,'cm','身長 × 10% − 1'],['Glenn / TCPC',()=>h>0?h*0.05:NA,'cm','身長 × 5%'],['PLSVC',()=>h>0?h*0.07:NA,'cm','身長 × 7%'],['左内頸',()=>h>0?h*0.085:NA,'cm','身長 × 8.5%']]},
+  {n:'分離肺換気',c:'k-eq',r:[['方法',W(()=>w<10||y===0?'ETT外に fogarty':y<=6?'ETT外に ブロッカー':y<=10?'ETT内に ブロッカー':'DLT 28Fr or ブロッカー'),'',''],['ブロッカーサイズ',W(()=>w>=40||y>=12?'7Fr':y===0?NA:'5Fr'),'','']]}]
+]};
+
+/* 表示 */
+const f=v=>{if(typeof v!=='number')return v;if(!isFinite(v))return NA;const a=Math.abs(v),d=a>=100?0:a>=10?1:2;return String(+v.toFixed(d))};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const live=[];let uid=0;
+const slot=(fn,tag='span')=>{if(typeof fn!=='function')return fn;const id='o'+(uid++);live.push([id,fn]);return `<${tag} id="${id}"></${tag}>`};
+const vslot=fn=>{const id='o'+(uid++);live.push([id,fn,1]);return `<output id="${id}"></output>`};
+const drug=d=>`<div class="drug${d.c==='k-eq'?' eq':''}" style="--n:${Math.max(1,d.r.length)}"><div class="lab ${d.c}"><b>${d.n}</b>${d.t?'<small>'+slot(d.t)+'</small>':''}</div>${d.r.map(([s,v,u,r])=>`<div class="sub"><span>${slot(s)}</span>${r?'<i>'+slot(r)+'</i>':''}</div><div class="val">${v===''?'':vslot(v)+`<span class="u">${u}</span>`}</div>`).join('')}</div>`;
+for(const k in V){$('v-'+k).innerHTML=V[k].map(c=>`<div class="card"><h2>${c[0].h}<small>${c[0].hs}</small></h2>${c.slice(1).map(drug).join('')}</div>`).join('')}
+
+/* 参考データ（Excel「参考データ」シート） */
+const RD=[['前投薬',[['ミダゾラム（経口）',0.25,0.5,'mg/kg','最大10~15mg'],['ミダゾラム（直腸）',0.5,1,'mg/kg',''],['ミダゾラム（筋注）',0.1,0.15,'mg/kg',''],['トリクロールシロップ',0.2,0.8,'ml/kg','max 15ml'],['ケタミン（経口）',3,6,'mg/kg',''],['ケタミン（直腸）',5,10,'mg/kg',''],['ケタミン（筋注）',1,2,'mg/kg',''],['ジアゼパム',0.5,0.7,'mg/kg','max 15mg']]],
+['麻酔薬など',[['イソゾール 新生児',3,4,'mg/kg',''],['イソゾール 1~6ヶ月',6,7,'mg/kg',''],['イソゾール 6ヶ月以降',5,6,'mg/kg',''],['プロポフォール 乳幼児',3,5,'mg/kg',''],['プロポフォール 年長児',2.5,3,'mg/kg',''],['プロポフォール 持続',10,14,'mg/kg/h','→ 8~12 → 6~10'],['ミダゾラム',0.2,0.3,'mg/kg',''],['ミダゾラム 追加',0.1,0.15,'mg/kg',''],['ミダゾラム 鎮静',0.1,0.2,'mg/kg',''],['ミダゾラム 持続',0.1,0.4,'mg/kg/h',''],['ケタミン（静注）',1,2,'mg/kg',''],['ケタミン（筋注）',4,8,'mg/kg',''],['ケタミン 追加',0.5,1,'mg/kg',''],['プレセデックス',0.2,1,'μg/kg/h',''],['フェンタニル',1,2,'μg/kg',''],['アルチバ',0.1,0.5,'μg/kg/min',''],['エスラックス 乳児',0.3,0.6,'mg/kg',''],['エスラックス 小児',0.6,1.2,'mg/kg',''],['エスラックス 追加',null,0.1,'mg/kg',''],['スキサメトニウム（静注）',1.5,3,'mg/kg',''],['スキサメトニウム（筋注）',4,5,'mg/kg',''],['ブリディオン',2,16,'mg/kg',''],['アトロピン',0.01,0.02,'mg/kg',''],['エフェドリン',0.05,0.2,'mg/kg',''],['アナペイン',null,3,'mg/kg',''],['リドカイン',null,5,'mg/kg',''],['アドレナリン',null,0.01,'mg/kg','']]]];
+const AGE=[['28週',1,'','2.0 or 2.5','7',''],['33週',2,'','2.5','8',''],['0ヶ月',3,50,'3','9~10','1'],['3ヶ月',6,60,'3.0 cuff','10~11','1.5'],['6ヶ月',8,65,'3.5 cuff','11','1.5'],['9ヶ月',9,70,'3.5 cuff','11~12','1.5'],...[[10,75,'3.5 or 4.0 cuff',12,2],[12,85,'4.0 cuff',13,2],[14,95,'4.0 cuff',13,2],[16,100,'4.0 or 4.5 cuff',14,2],[18,110,'4.5 or 5.0 cuff',15,2],[20,116,'5.0 cuff',16,2.5],[22,122,'5.0 cuff',17,2.5],[27,128,'5.0 or 5.5 cuff',17,2.5],[30,133,'5.5 cuff',18,2.5],[34,139,'5.5 cuff',18,3],[38,146,'5.5 or 6.0 cuff',19,3],[44,152,'6.0 cuff',19,3],[48,158,'6.0 cuff',"19~20","3~4"],[52,160,'6.5 cuff',"19~21","3~4"]].map((r,i)=>[(i+1)+'歳',...r])];
+const VIT=[['新生児','140 (90~190)','60/35','30~60'],['6ヶ月','130 (85~175)','90/60','30~60'],['1歳','110 (75~155)','95/65','25~45'],['2歳','110 (70~150)','100/65','25~45'],['4歳','105 (70~140)','100/65','20~35'],['6歳','100 (65~125)','100/55','20~35'],['8歳','100 (65~125)','105/60','25'],['10歳','90 (55~115)','110/60','25'],['12歳','90 (55~115)','115/60','20'],['15歳','85 (60~110)','125/65','20']];
+const BAG=[['早産児','0.5','Miller 0'],['0ヶ月','0.5','Miller 1'],['1~9ヶ月','1','Miller 1'],['1歳','1','Macintosh 1~2'],['2歳','1 or 2','Macintosh 2'],['3歳','1 or 2','Macintosh 2'],['4~6歳','2','Macintosh 2'],['7~10歳','2 or 3','Macintosh 2~3'],['11歳以上','3','Macintosh 3']];
+const tbl=(id,head,num)=>`<div class="tw"><table id="${id}"><thead><tr>${head.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody></tbody></table></div>`;
+$('v-data').innerHTML=`<div class="col">${RD.map((g,i)=>`<div class="card"><h2>${g[0]}<small>この患者の量 = 用量 × 体重</small></h2>${tbl('rd'+i,['薬剤','用量','単位','この患者','備考'])}</div>`).join('')}</div>
+<div class="col"><div class="card"><h2>年齢別 体重・身長・チューブ<small>該当年齢を強調</small></h2>${tbl('age',['年齢','体重','身長','気管チューブ','経口深さ','LM'])}</div>
+<div class="card"><h2>正常値</h2>${tbl('vit',['年齢','HR','BP','RR'])}</div>
+<div class="card"><h2>バッグ・喉頭鏡</h2>${tbl('bag',['年齢','バッグ(L)','喉頭鏡'])}</div>
+<div class="card"><h2>循環血液量・出血</h2><div class="tw"><table><tbody><tr><td>早産児・低出生体重児</td><td class="n">85~100 ml/kg</td></tr><tr><td>新生児</td><td class="n">80 ml/kg</td></tr><tr><td>2歳未満</td><td class="n">75 ml/kg</td></tr><tr><td>2歳以上</td><td class="n">70 ml/kg</td></tr><tr><td>許容出血量（Hb 8 まで）</td><td class="n">EBV × (Hb−8) ÷ Hb</td></tr><tr><td>Hb 1g/dl 上昇の輸血量</td><td class="n">BW × 4 ml</td></tr></tbody></table></div></div></div>`;
+const rows=(id,data,hiIdx,fmt,nc=[])=>{$(id).tBodies[0].innerHTML=data.map((r,i)=>`<tr${i===hiIdx?' class="me"':''}>${fmt(r).map((c,j)=>`<td${nc.includes(j)?' class="n"':''}>${esc(c)}</td>`).join('')}</tr>`).join('')};
+const ageMonths=()=>y*12+m;
+const pick=(ages)=>{let k=-1;ages.forEach((a,i)=>{if(a!=null&&ageMonths()>=a)k=i});return k};
+const drawData=()=>{
+ RD.forEach((g,i)=>rows('rd'+i,g[1],-1,([n,lo,hi,u,note])=>[n,lo==null?String(hi):`${lo}~${hi}`,u,ok?(lo==null?'':f(lo*w)+'~')+f(hi*w)+' '+u.replace('/kg',''):'',note],[1,3]));
+ rows('age',AGE,ok&&w<2.5&&neo?(w<1.5?0:1):pick([null,null,0,3,6,9,12,24,36,48,60,72,84,96,108,120,132,144,156,168]),r=>r.map(String),[1,2,4,5]);
+ rows('vit',VIT,pick([0,6,12,24,48,72,96,120,144,180]),r=>r);
+ rows('bag',BAG,ok&&w<2.5?0:pick([null,0,1,12,24,36,48,84,132]),r=>r);
+};
+
+/* 更新 */
+const render=()=>{
+ sync();
+ for(const [id,fn,isV] of live){const el=$(id);if(!el)continue;let v;try{v=fn()}catch(e){v=NA}v=f(v);el.textContent=v===NA?'—':v;if(isV){const c=el.parentElement;c.classList.toggle('na',v===NA);c.classList.toggle('s',typeof v==='string'&&v.length>6&&isNaN(+v))}}
+ drawData();
+ const grp=neo?'新生児':y===0?'乳児':y<6?'幼児':y<15?'学童':'15歳以上';
+ const sb=stdBW(),warn=ok&&typeof sb==='number'&&(w<sb*0.7||w>sb*1.4);
+ $('sum').innerHTML=`<span><b>${grp}</b></span><span>年齢標準 ${sb}kg・${stdHT()}cm</span>${warn?'<span class="w">体重が年齢標準から大きく外れています</span>':''}${ok?'':'<span class="w">体重を入力してください</span>'}${ok?`<span>循環血液量 ${f(ebv()*w)}ml</span>`:''}`;
+ $('pill').textContent=`${y}才${m}ヶ月・${ok?w+'kg':'体重未入力'}`;
+};
+const fields=['y','m','w','h','hb','be'];
+const fill=()=>{fields.forEach(k=>$(k).value=S[k]);for(const k in P){const e=$('p-'+k);if(e)e.value=P[k]}};
+fill();
+fields.forEach(k=>$(k).addEventListener('input',e=>{S[k]=e.target.value;save();render()}));
+document.querySelectorAll('.pi').forEach(e=>e.addEventListener('input',()=>{P[e.id.slice(2)]=e.value;save();render()}));
+$('pf').addEventListener('submit',e=>e.preventDefault());
+$('clr').addEventListener('click',()=>{S={y:'',m:'',w:'',h:'',hb:'',be:''};P={...PDEF};fill();save();render();$('y').focus()});
+
+/* タブ */
+const views=['prep','ga','cv','ref','data'];
+const show=v=>{if(!views.includes(v))v='prep';document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.v===v))};
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{try{history.replaceState(null,'','#'+t.dataset.v)}catch(e){}show(t.dataset.v);try{localStorage.setItem('pedsAnesTab',t.dataset.v)}catch(e){}}));
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+let first=location.hash.slice(1);if(!views.includes(first)){try{first=localStorage.getItem('pedsAnesTab')||'prep'}catch(e){first='prep'}}
+show(first);
+
+$('lg').innerHTML=[['k-ind','鎮静・催眠'],['k-bz','ベンゾジアゼピン'],['k-op','オピオイド'],['k-nm','筋弛緩'],['k-rv','筋弛緩拮抗'],['k-va','昇圧・強心'],['k-hy','血管拡張'],['k-la','局所麻酔'],['k-ac','抗コリン'],['k-ot','その他']].map(([c,t])=>`<span><i class="${c}"></i>${t}</span>`).join('')+'<span>（シリンジラベルの色分けに準拠）</span>';
+render();
+try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>
